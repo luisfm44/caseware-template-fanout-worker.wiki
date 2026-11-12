@@ -2,7 +2,7 @@
 
 ## Durable PostgreSQL worker
 
-Planning pins an eligibility snapshot. PostgreSQL commits each page's jobs, snapshot ID and cursor together. Each independent worker JVM leases ready jobs, participates in firm rotation and shares the same capacity pool. An unresolved attempt holds its reservation until the downstream reports a terminal status.
+Planning pins an eligibility snapshot. PostgreSQL commits each page's jobs, snapshot ID and cursor together. Each independent worker JVM leases ready jobs, participates in firm rotation and shares the same capacity pool. An unresolved attempt holds its reservation until the downstream reports a terminal status. Each JVM alternates its preferred claim between due reconciliation and new admission after a successful claim. When the preferred kind is unavailable it tries the other. PostgreSQL still checks shared capacity and advances the firm cursor when a new admission succeeds.
 
 ```mermaid
 ---
@@ -86,6 +86,44 @@ sequenceDiagram
 The two late-settlement scenarios verify that the waiting job starts, each operation has one effect and the measured peak stays at one. The wider process suite verifies recovery after a forced JVM stop and a turn for a small firm while 30 large-firm jobs are still ready. A separate planner JVM test verifies recovery against the pinned snapshot after the source changes.
 
 The process suite also holds a slow confirmation across several nominal leases and cuts both PostgreSQL connections after the remote effect. The workers resume from persisted state and retain the original attempt. The [manual two-JVM demo](https://github.com/luisfm44/caseware-template-fanout-worker/blob/main/README.md#run-two-durable-workers-locally) uses the real planner and a loopback mock to seed and complete 12 jobs.
+
+### Mixed admission and reconciliation test sequence
+
+The test holds both JVMs in status lookups while four large-firm attempts reserve slots in a pool of five. After adding the small firm's job, the fixture releases one pending reply. Two other reconciliations are still due. The next downstream request submits the small firm's job.
+
+```mermaid
+---
+config:
+  theme: neutral
+  sequence:
+    mirrorActors: false
+---
+sequenceDiagram
+    participant A as Worker JVM A
+    participant B as Worker JVM B
+    participant P as Shared PostgreSQL
+    participant H as Controlled HTTP downstream
+
+    Note over P,H: Four large-firm attempts are SUBMITTED. The fifth slot is free.
+    par Worker A reconciles
+        A->>P: Claim a due large-firm attempt
+        A->>H: Resolve the original attempt
+    and Worker B reconciles
+        B->>P: Claim another due large-firm attempt
+        B->>H: Resolve the original attempt
+    end
+    Note over P: Small-firm job becomes READY
+    H-->>A: Return PENDING after a delay
+    A->>P: Defer the lookup and keep its reservation
+    A->>P: Try fresh admission before the next reconciliation
+    P-->>A: Reserve the free slot for the small firm
+    A->>H: Submit the small-firm attempt
+    H-->>A: Return APPLIED after one effect
+    A->>P: Settle the small-firm attempt and release its slot
+    Note over P,H: Four original reservations are still active. The measured peak is five.
+```
+
+[Mixed-workload regression and test assertions](https://github.com/luisfm44/caseware-template-fanout-worker/blob/main/docs/evidence/README.md#reproduce-the-postgresql-tests)
 
 The one-JVM demo uses two logical workers and an in-memory downstream simulator. It reports seven effects, zero duplicates, a peak of three and one reconciliation.
 
