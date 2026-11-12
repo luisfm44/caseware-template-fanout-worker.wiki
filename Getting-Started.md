@@ -36,7 +36,11 @@ With the same PostgreSQL service running, use this command to run the worker pro
 ./mvnw -Ppostgres-integration -Dit.test=DurableWorkerProcessIT,PublicationSnapshotIT verify
 ```
 
-The process suite uses two `postgres-worker` JVMs and a controlled HTTP downstream. It verifies recovery after process loss, both late settlement races, a single applied effect per operation, the shared capacity limit and a turn for a small firm while a large firm still has pending jobs. The snapshot suite verifies resume from a pinned source snapshot in a fresh process.
+The process suite uses two `postgres-worker` JVMs and a controlled HTTP downstream. It verifies recovery after process loss, both late settlement races, a slow status lookup, PostgreSQL connection recovery, a single applied effect per operation, the shared capacity limit and a turn for a small firm while a large firm still has pending jobs. The snapshot suite verifies resume from a pinned source snapshot in a fresh process.
+
+## Run two durable workers by hand
+
+Follow the [two-JVM demo in the README](https://github.com/luisfm44/caseware-template-fanout-worker/blob/main/README.md#run-two-durable-workers-locally) to seed a fresh shared schema, start a loopback HTTP mock, launch two worker JVMs, and inspect their logs, the mock report and the PostgreSQL job states. Expect 12 terminal jobs and 12 effects. The measured peak stays within the configured limit of two.
 
 ## Run the reference API tests
 

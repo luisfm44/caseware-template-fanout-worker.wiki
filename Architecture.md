@@ -47,7 +47,7 @@ flowchart TB
 
 ### Settlement after lease expiry
 
-Lease expiry lets a second JVM replace the claim token and reconcile the existing attempt. A terminal reply can settle after expiry if its claim token and attempt ID still match. A replaced token leaves the reservation with the current claimant. Deferring a lookup requires a live lease.
+Lease expiry lets a second JVM replace the claim token and reconcile the existing attempt. A terminal reply can settle after expiry if its claim token and attempt ID still match. A replaced token leaves the reservation with the current claimant. A late deferral also requires the current token and attempt, even after lease expiry. Pending responses use the greater of Retry-After and poll backoff. The HTTP deadline covers headers and body, and a reclaimed lookup receives the deadline plus the configured claim margin.
 
 ```mermaid
 ---
@@ -85,11 +85,15 @@ sequenceDiagram
 
 The two late-settlement scenarios verify that the waiting job starts, each operation has one effect and the measured peak stays at one. The wider process suite verifies recovery after a forced JVM stop and a turn for a small firm while 30 large-firm jobs are still ready. A separate planner JVM test verifies recovery against the pinned snapshot after the source changes.
 
+The process suite also holds a slow confirmation across several nominal leases and cuts both PostgreSQL connections after the remote effect. The workers resume from persisted state and retain the original attempt. The [manual two-JVM demo](https://github.com/luisfm44/caseware-template-fanout-worker/blob/main/README.md#run-two-durable-workers-locally) uses the real planner and a loopback mock to seed and complete 12 jobs.
+
 The one-JVM demo uses two logical workers and an in-memory downstream simulator. It reports seven effects, zero duplicates, a peak of three and one reconciliation.
 
 [Worker architecture and process assertions](https://github.com/luisfm44/caseware-template-fanout-worker/blob/main/docs/worker-architecture.md) · [Worker design](https://github.com/luisfm44/caseware-template-fanout-worker/blob/main/docs/worker-design.md) · [Test evidence](https://github.com/luisfm44/caseware-template-fanout-worker/wiki/Test-Evidence)
 
 ## Proposed regional system
+
+The regional proposal uses SQS delivery and a PostgreSQL execution ledger. The test evidence for the current repository uses PostgreSQL polling and local HTTP fixtures.
 
 ```mermaid
 ---
@@ -97,66 +101,106 @@ config:
   theme: neutral
   htmlLabels: false
   flowchart:
-    rankSpacing: 26
-    nodeSpacing: 20
-    wrappingWidth: 205
+    rankSpacing: 29
+    nodeSpacing: 23
+    wrappingWidth: 186
     subGraphTitleMargin:
       top: 4
       bottom: 20
 ---
 flowchart TB
-    accTitle: Proposed regional system architecture
-    accDescr: The template service supplies approved artifact bytes and hashes to the summary service, which verifies and compares them before archiving localized summaries. The firm's updates API selects offers from regional release and engagement data. An offer receipt identifies the offer used for an apply or decline decision. A summary view receipt identifies the archived summary version shown. A planner publishes verification jobs to regional SQS. The Java worker reconciles them through the engagement manager, which owns downstream admission and effects.
+    accTitle: Proposed regional offer and summary flow
+    accDescr: The regional updates API serves verified offers. When a summary is missing it enqueues the exact comparison, and the summary service replicates the verified artifact. The engagement manager orders decision admission with withdrawal through the template authority. Unknown or flagged baselines can enter the separate background verification flow.
 
     subgraph SHARED["Shared template services"]
-        direction LR
-        RELEASE["Template service<br/>Release and outbox"]
+        RELEASE["Template service and authority<br/>Release, outbox and decision grants"]
         SUMMARY["Summary service<br/>Verify hashes and compare versions"]
-        ARCHIVE[("Versioned summary archive<br/>Verified facts and localized text")]
-        RELEASE -->|"Approved artifact bytes and hashes"| SUMMARY
+        ARCHIVE[("Versioned summary archive")]
+        RELEASE -->|"Approved artifacts"| SUMMARY
         SUMMARY -->|"Promote validated summary"| ARCHIVE
     end
 
     subgraph REGION["Firm home region"]
-        direction TB
         CATALOG["Regional catalog"]
         EVIDENCE[("Regional evidence store")]
         API["Regional updates API<br/>Select offer and summary pair"]
         AUDITOR["Auditor"]
-        PLANNER["Exception planner"]
-        QUEUE["Regional SQS"]
-        WORKER["Java fan-out worker"]
+        SUMMARY_JOBS["Summary generation queue"]
+        FIRM[("Firm database<br/>Index, decisions and receipts")]
         MANAGER["Engagement manager<br/>Shared admission and effects"]
-        FIRM[("Firm database<br/>Index, decisions and summary view receipts")]
 
-        CATALOG --> API
-        EVIDENCE -->|"Archived summary and locale"| API
+        CATALOG -->|"Read active release"| API
+        EVIDENCE -->|"Read archived summary"| API
         AUDITOR -->|"Inspect offer or submit decision"| API
-        API -->|"Read index and record summary views"| FIRM
-        CATALOG --> PLANNER
-        PLANNER -->|"Queue flagged work"| QUEUE
-        QUEUE -->|"Deliver verification job"| WORKER
-        WORKER -->|"Submit or query status"| MANAGER
+        API -->|"Record the viewed artifact"| FIRM
+        API -->|"On miss, enqueue exact comparison"| SUMMARY_JOBS
         API -->|"Apply or decline with offer receipt"| MANAGER
-        MANAGER -->|"Commit verified metadata"| FIRM
+        MANAGER -->|"Commit verified metadata or decision"| FIRM
     end
 
     RELEASE -->|"Relay release revision"| CATALOG
+    MANAGER -->|"Order decision admission with withdrawal"| RELEASE
+    SUMMARY_JOBS -->|"Generate exact pair, locale and policy"| SUMMARY
     ARCHIVE -->|"Replicate promoted versions"| EVIDENCE
 
     classDef shared fill:#f6f8fa,stroke:#8c959f,color:#24292f
     classDef regional fill:#e6ffec,stroke:#2da44e,color:#24292f
-    classDef background fill:#ddf4ff,stroke:#218bff,color:#24292f
     class RELEASE,SUMMARY,ARCHIVE shared
-    class CATALOG,EVIDENCE,API,AUDITOR,MANAGER,FIRM regional
-    class PLANNER,QUEUE,WORKER background
+    class CATALOG,EVIDENCE,API,AUDITOR,SUMMARY_JOBS,MANAGER,FIRM regional
 ```
 
-The regional proposal delivers verification jobs through SQS with a dead-letter queue. The engagement manager owns global admission and terminal outcome. The worker acknowledges delivery after recording durable completion. A regional rollout requires evidence from the deployed queue, manager and durable archive.
+The regional API queues the exact comparison on a summary miss and shows **Preparing summary**. The engagement manager asks the template authority to order new decision admission with withdrawal.
+
+### Background delivery and reconciliation
+
+```mermaid
+---
+config:
+  theme: neutral
+  htmlLabels: false
+  flowchart:
+    rankSpacing: 24
+    nodeSpacing: 32
+    wrappingWidth: 183
+---
+flowchart TB
+    accTitle: Proposed regional background verification and recovery
+    accDescr: The planner atomically commits the page checkpoint and its jobs in a PostgreSQL outbox. A relay publishes committed jobs to SQS Standard. The worker uses a PostgreSQL ledger to record claims and attempt outcomes. The ledger reconciler can query the engagement manager independently of SQS. Repeated unacknowledged deliveries can enter a dead-letter queue and be redriven without replacing the operation ID or its durable history and budget.
+
+    PLANNER["Exception planner"]
+    OUTBOX[("PostgreSQL page checkpoint and outbox")]
+    RELAY["Outbox relay"]
+    QUEUE["SQS Standard"]
+    DLQ["Dead-letter queue"]
+    WORKER["Java fan-out worker"]
+    LEDGER[("PostgreSQL execution ledger")]
+    RECOVERY["Ledger reconciler"]
+    MANAGER["Engagement manager<br/>Shared admission and effects"]
+
+    PLANNER -->|"Commit page and jobs atomically"| OUTBOX
+    OUTBOX -->|"Read committed jobs"| RELAY
+    RELAY -->|"Publish OperationId"| QUEUE
+    QUEUE -->|"Deliver verification job"| WORKER
+    QUEUE -.->|"Receive limit"| DLQ
+    DLQ -.->|"Redrive"| QUEUE
+    WORKER <-->|"Claim and settle attempts"| LEDGER
+    WORKER -->|"Submit or query status"| MANAGER
+    RECOVERY <-->|"Scan and settle unresolved attempts"| LEDGER
+    RECOVERY -->|"Query the same attempt"| MANAGER
+
+    classDef background fill:#ddf4ff,stroke:#218bff,color:#24292f
+    classDef regional fill:#e6ffec,stroke:#2da44e,color:#24292f
+    class PLANNER,OUTBOX,RELAY,QUEUE,DLQ,WORKER,LEDGER,RECOVERY background
+    class MANAGER regional
+```
+
+The outbox relay publishes committed planner pages. The reconciler can look up and settle a recorded attempt after its SQS delivery expires or moves to the DLQ.
+
+The worker commits terminal outcomes before acknowledging deliveries. SQS sends repeatedly unacknowledged deliveries to the DLQ under its receive limit. Redrive returns a delivery with the original operation ID and preserves the ledger's result, attempt history and remaining budget. Regional rollout requires evidence from the deployed queue, manager and durable archive. [Regional delivery and redrive rules](https://github.com/luisfm44/caseware-template-fanout-worker/blob/main/docs/system-architecture.md#dead-letter-delivery-and-redrive) · [Regional readiness tests](https://github.com/luisfm44/caseware-template-fanout-worker/blob/main/docs/regional-verification.md)
 
 ## Reference API verification
 
-The regional reference has **21 HTTP scenarios**. Its offer receipt binds the firm, file, file revision, catalog epoch and offered pair. Apply and decline require that receipt. The simulated manager rejects stale receipts with `409` and replays previously accepted decisions for matching retries. The summary reference has **15 HTTP scenarios**. It verifies approved SHA-256 hashes, computes the net typed changes and checks grouping before promotion. Its view receipt pins the exact localized artifact shown. [Regional receipt guide](https://github.com/luisfm44/caseware-template-fanout-worker/wiki/Regional-Version-Selection-Tests) · [Summary reference guide](https://github.com/luisfm44/caseware-template-fanout-worker/blob/main/examples/summary-validation/README.md)
+The regional reference has **21 HTTP scenarios**. Its offer receipt binds the firm, file, file revision, catalog epoch and offered pair. Apply and decline require that receipt. The simulated manager rejects stale receipts with `409` and replays previously accepted decisions for matching retries. The summary reference has **16 HTTP scenarios**. It verifies approved SHA-256 hashes, computes the net typed changes and checks grouping before promotion. Its view receipt pins the exact localized artifact shown. A fresh mock returns 404 for an earlier instance’s receipt and summary identifiers. [Regional receipt guide](https://github.com/luisfm44/caseware-template-fanout-worker/wiki/Regional-Version-Selection-Tests) · [Summary reference guide](https://github.com/luisfm44/caseware-template-fanout-worker/blob/main/examples/summary-validation/README.md)
 
 ### Connected reference APIs
 
