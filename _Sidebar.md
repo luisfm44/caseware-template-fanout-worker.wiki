@@ -2,6 +2,7 @@
 
 - [Home](https://github.com/luisfm44/caseware-template-fanout-worker/wiki)
 - [Getting started](https://github.com/luisfm44/caseware-template-fanout-worker/wiki/Getting-Started)
+- [Test evidence](https://github.com/luisfm44/caseware-template-fanout-worker/wiki/Test-Evidence)
 - [Regional version-selection tests](https://github.com/luisfm44/caseware-template-fanout-worker/wiki/Regional-Version-Selection-Tests)
 - [Contributor workflow](https://github.com/luisfm44/caseware-template-fanout-worker/wiki/Contributor-Workflow)
 - [Code quality and CI](https://github.com/luisfm44/caseware-template-fanout-worker/wiki/Code-Quality-and-CI)

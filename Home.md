@@ -4,6 +4,8 @@ The Java 25 and Spring Boot 4.1.2 worker plans jobs for a template publication u
 
 ## Start here
 
+- [Test evidence](https://github.com/luisfm44/caseware-template-fanout-worker/wiki/Test-Evidence) links the distributed worker, coverage and both HTTP reports.
+
 - [Getting started](https://github.com/luisfm44/caseware-template-fanout-worker/wiki/Getting-Started) builds the JAR, runs the PostgreSQL tests and checks the demo report.
 - [Regional version-selection tests](https://github.com/luisfm44/caseware-template-fanout-worker/wiki/Regional-Version-Selection-Tests) runs the HTTP mockup and shows the local and GitHub Actions reports.
 - [Contributor workflow](https://github.com/luisfm44/caseware-template-fanout-worker/wiki/Contributor-Workflow) covers issue creation, branch names, the project board and pull requests.

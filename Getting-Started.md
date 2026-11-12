@@ -33,14 +33,22 @@ The expected report has seven submitted and completed jobs, seven dispatch attem
 With the same PostgreSQL service running, use this command to isolate the multi-process suite.
 
 ```sh
-./mvnw -Ppostgres-integration -Dit.test=DurableWorkerProcessIT verify
+./mvnw -Ppostgres-integration -Dit.test=DurableWorkerProcessIT,PublicationSnapshotIT verify
 ```
 
 The suite launches two `postgres-worker` JVMs and uses a controlled HTTP downstream. It verifies recovery after process loss, a single applied effect per operation, the shared capacity limit and a turn for a small firm while a large firm still has pending jobs.
 
-## Run the regional version-selection mockup
+## Run the two reference APIs
 
 The [regional version-selection test guide](https://github.com/luisfm44/caseware-template-fanout-worker/wiki/Regional-Version-Selection-Tests) covers the standalone HTTP suite, the local HTML report, and the GitHub Actions artifact.
+
+The summary validation suite starts its own Spring Boot server, checks approved hashes and promotion decisions, and retrieves the original view receipt.
+
+```sh
+./mvnw -f examples/summary-validation/pom.xml -DfailIfNoTests=true clean test
+```
+
+[Generate the summary report](https://github.com/luisfm44/caseware-template-fanout-worker/blob/main/examples/summary-validation/README.md) · [All test evidence](https://github.com/luisfm44/caseware-template-fanout-worker/wiki/Test-Evidence)
 
 ## Troubleshoot a local run
 

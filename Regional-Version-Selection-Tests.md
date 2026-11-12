@@ -28,6 +28,6 @@ Open `examples/regional-version-selection/target/evidence/index.html` in a brows
 
 Open a completed run of the [Regional version-selection workflow](https://github.com/luisfm44/caseware-template-fanout-worker/actions/workflows/regional-version-selection.yml). Download the `regional-version-selection-e2e` artifact from the run's Artifacts section, extract it, and open `evidence/index.html`. GitHub keeps each report artifact for 30 days.
 
-[Download the verified report from `main`](https://github.com/luisfm44/caseware-template-fanout-worker/actions/runs/43131690995/artifacts/13905282564) · [Scenario screenshots](https://github.com/luisfm44/caseware-template-fanout-worker/blob/main/docs/evidence/issue-26/README.md) · [Versioned run instructions](https://github.com/luisfm44/caseware-template-fanout-worker/blob/main/examples/regional-version-selection/README.md)
+[Download the verified report from `main`](https://github.com/luisfm44/caseware-template-fanout-worker/actions/runs/43134129446/artifacts/13906906514) · [Scenario screenshots](https://github.com/luisfm44/caseware-template-fanout-worker/blob/main/docs/evidence/issue-26/README.md) · [Versioned run instructions](https://github.com/luisfm44/caseware-template-fanout-worker/blob/main/examples/regional-version-selection/README.md)
 
 This report records the reference API results. The owning regional API still needs its own CI run for [service acceptance](https://github.com/luisfm44/caseware-template-fanout-worker/blob/main/docs/owner-acceptance.md#regional-updates-api).
