@@ -1,25 +1,24 @@
 # Code quality and CI
 
-Worker Java changes must preserve **100% line and branch coverage in JaCoCo** and **100% overall coverage in SonarQube**. The combined coverage comes from the unit and PostgreSQL integration suites. Add behavior assertions for the code and branches you introduce. The historical baseline for Issue #12 recorded 48 tests, 353 of 353 lines and 111 of 111 branches covered.
+Worker Java changes must preserve **100% line and branch coverage in JaCoCo** and **100% overall coverage in SonarQube**. The unit and PostgreSQL integration suites supply worker coverage. The HTTP workflows verify the reference APIs independently and together.
 
 ## When the workflows run
 
 | Job | When | What it checks or produces |
 | --- | --- | --- |
-| `verify` | Pull requests targeting `main`, pushes to `main`, and manual runs of **Verify and scan** | Runs the unit and PostgreSQL integration tests, builds the executable JAR, and publishes test reports. |
+| `verify` | Pull requests targeting `main`, pushes to `main` and manual runs of **Verify and scan** | Requires successful worker quality, regional version selection, summary validation and connected HTTP results. |
 | `security` | Same events as `verify` | Trivy scans Maven dependencies and tracked files. High and critical findings fail the check. |
-| `quality` | Pushes to `main` and manual runs of **Verify and scan** | Builds the combined JaCoCo report, checks that no lines or branches are missed, and waits for the SonarQube Quality Gate. The run summary and `sonarqube-quality` artifact contain the results. |
+| `quality` | Same events as `verify` | Runs the worker unit and PostgreSQL integration suites, builds the JAR, enforces JaCoCo and waits for SonarQube. Publishes `worker-and-test-results` and `sonarqube-quality`. |
+| Regional version selection, summary validation and connected HTTP | Called by **Verify and scan** or run individually by manual dispatch | Each workflow publishes HTML scenario reports and Surefire XML. |
 | `smoke` | Manual runs of **Run local deployment demo** | Builds and runs the JAR against PostgreSQL, verifies the expected demo counts, and uploads `fanout-demo.json`. |
-| `e2e` | Pushes on any branch and pull requests targeting `main` when the regional example, its workflow or the Maven Wrapper changes, plus manual runs of **Regional version selection E2E** | Runs the reference API through HTTP and publishes the HTML scenario report and Surefire results as `regional-version-selection-e2e`. |
-| `e2e` | Changes to the summary example, shared report renderer, its workflow or Maven Wrapper, plus manual **Summary validation E2E** runs | Runs the reference summary API over HTTP and uploads `summary-validation-e2e`. |
 
 [Verified test and coverage reports](https://github.com/luisfm44/caseware-template-fanout-worker/wiki/Test-Evidence)
 
-`verify` and `security` are the required pull request checks. When viewing a PR run triggered by `pull_request`, expect `quality` to appear as **Skipped**. To validate coverage before merge, run **Verify and scan** manually against the PR branch with `prove_gate_failure` cleared.
+`verify` and `security` are the required pull request checks. Open the automatic PR run to inspect `quality` and all three HTTP workflows. On pull requests, SonarQube uses an isolated temporary project. For a normal manual run, leave `prove_gate_failure` unchecked.
 
 ## Understand a red Quality Gate
 
-The optional `prove_gate_failure` input intentionally runs unit tests only and submits the resulting lower coverage to an isolated SonarQube project. The historical probe for Issue #12 reported 52.2% and exited with code 1 because coverage was below the 100% floor. Use the normal run with both test suites as merge evidence.
+The optional `prove_gate_failure` input intentionally runs unit tests only and submits the resulting lower coverage to an isolated SonarQube project. SonarQube rejects coverage below 100%. The failed `quality` result also fails `verify`. Use a normal run as merge evidence.
 
 Open the run summary and compare the **Mode**, **Quality Gate**, **Coverage** and **Scanner exit code**. For a normal run, expect `OK`, 100% coverage and exit code 0. Inspect the per-class JaCoCo HTML report when coverage drops.
 

@@ -4,13 +4,12 @@ The Java 25 and Spring Boot 4.1.2 worker plans jobs for a template publication u
 
 ## Start here
 
-- [Test evidence](https://github.com/luisfm44/caseware-template-fanout-worker/wiki/Test-Evidence) links the distributed worker, coverage and both HTTP reports.
-
-- [Getting started](https://github.com/luisfm44/caseware-template-fanout-worker/wiki/Getting-Started) builds the JAR, runs the PostgreSQL tests and checks the demo report.
+- [Test evidence](https://github.com/luisfm44/caseware-template-fanout-worker/wiki/Test-Evidence) links the worker reports, coverage and all three HTTP reports.
+- [Getting started](https://github.com/luisfm44/caseware-template-fanout-worker/wiki/Getting-Started) builds the JAR and runs the PostgreSQL, demo and reference API tests.
 - [Regional version-selection tests](https://github.com/luisfm44/caseware-template-fanout-worker/wiki/Regional-Version-Selection-Tests) runs the HTTP mockup and shows the local and GitHub Actions reports.
 - [Contributor workflow](https://github.com/luisfm44/caseware-template-fanout-worker/wiki/Contributor-Workflow) covers issue creation, branch names, the project board and pull requests.
 - [Code quality and CI](https://github.com/luisfm44/caseware-template-fanout-worker/wiki/Code-Quality-and-CI) explains the 100% coverage policy and how to read each workflow result.
-- [Architecture](https://github.com/luisfm44/caseware-template-fanout-worker/wiki/Architecture) traces the Java runtime and shows how it fits into the proposed regional design.
+- [Architecture](https://github.com/luisfm44/caseware-template-fanout-worker/wiki/Architecture) shows the worker runtime, connected local mocks and proposed regional design.
 
 ## Keep the documentation current
 

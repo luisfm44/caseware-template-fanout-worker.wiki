@@ -30,25 +30,23 @@ The expected report has seven submitted and completed jobs, seven dispatch attem
 
 ## Verify durable execution across two JVMs
 
-With the same PostgreSQL service running, use this command to isolate the multi-process suite.
+With the same PostgreSQL service running, use this command to run the worker process and snapshot tests.
 
 ```sh
 ./mvnw -Ppostgres-integration -Dit.test=DurableWorkerProcessIT,PublicationSnapshotIT verify
 ```
 
-The suite launches two `postgres-worker` JVMs and uses a controlled HTTP downstream. It verifies recovery after process loss, a single applied effect per operation, the shared capacity limit and a turn for a small firm while a large firm still has pending jobs.
+The process suite uses two `postgres-worker` JVMs and a controlled HTTP downstream. It verifies recovery after process loss, both late settlement races, a single applied effect per operation, the shared capacity limit and a turn for a small firm while a large firm still has pending jobs. The snapshot suite verifies resume from a pinned source snapshot in a fresh process.
 
-## Run the two reference APIs
+## Run the reference API tests
 
-The [regional version-selection test guide](https://github.com/luisfm44/caseware-template-fanout-worker/wiki/Regional-Version-Selection-Tests) covers the standalone HTTP suite, the local HTML report, and the GitHub Actions artifact.
-
-The summary validation suite starts its own Spring Boot server, checks approved hashes and promotion decisions, and retrieves the original view receipt.
+Run the regional, summary and connected HTTP suites in one reactor. The connected suite starts the two Spring Boot reference servers on separate loopback ports and passes the exact offered pair between them through the test driver.
 
 ```sh
-./mvnw -f examples/summary-validation/pom.xml -DfailIfNoTests=true clean test
+./mvnw -f examples/pom.xml -DfailIfNoTests=true clean test
 ```
 
-[Generate the summary report](https://github.com/luisfm44/caseware-template-fanout-worker/blob/main/examples/summary-validation/README.md) · [All test evidence](https://github.com/luisfm44/caseware-template-fanout-worker/wiki/Test-Evidence)
+[Regional tests and report](https://github.com/luisfm44/caseware-template-fanout-worker/wiki/Regional-Version-Selection-Tests) · [Summary tests and report](https://github.com/luisfm44/caseware-template-fanout-worker/blob/main/examples/summary-validation/README.md) · [Connected tests and report](https://github.com/luisfm44/caseware-template-fanout-worker/blob/main/examples/connected-reference-apis/README.md) · [All test evidence](https://github.com/luisfm44/caseware-template-fanout-worker/wiki/Test-Evidence)
 
 ## Troubleshoot a local run
 
