@@ -28,6 +28,10 @@ Compose publishes PostgreSQL at `127.0.0.1:55432`. The demo creates and removes 
 
 The expected report has seven submitted and completed jobs, seven dispatch attempts and applied effects, four committed pages, a peak of three in-flight operations against a limit of three, zero duplicate effects, and one reconciliation.
 
+## Run the regional version-selection mockup
+
+The [regional version-selection test guide](https://github.com/luisfm44/caseware-template-fanout-worker/wiki/Regional-Version-Selection-Tests) covers the standalone HTTP suite, the local HTML report, and the GitHub Actions artifact.
+
 ## Troubleshoot a local run
 
 - If Maven uses a different Java version, check `JAVA_HOME` and `./mvnw --version`.
