@@ -2,7 +2,9 @@
 
 ## Java runtime
 
-Java 25 and Spring Boot 4.1.2 provide the application runtime. With the `demo` profile active, the application plans a sample publication, saves progress in PostgreSQL, and passes persisted operation IDs to two logical workers.
+Java 25 and Spring Boot 4.1.2 provide the application runtime. Use the `postgres-worker` profile to consume jobs from a shared PostgreSQL store. The `demo` profile runs a sample publication in one JVM with two logical workers and a simulated downstream.
+
+### Local demo
 
 ```mermaid
 ---
@@ -54,11 +56,11 @@ flowchart TB
     class WORKERS,ADMIT,CLIENT,TRANSPORT execution
 ```
 
-- **Planning and resume.** `PublicationFanout` reads bounded, stable pages of eligible engagements. `PostgresFanoutStore` commits a page's jobs and cursor in one transaction. After interruption, the planner resumes from the last committed cursor and keeps the same job IDs.
+- **Planning and resume.** `PublicationFanout` pins the eligibility source's snapshot and reads bounded pages. `PostgresFanoutStore` commits each page's jobs, snapshot ID and next cursor in one transaction. After a restart, the planner resumes from the stored snapshot and cursor. Planning stops if that snapshot is unavailable or the source returns a different one.
 - **Shared admission.** Two logical workers in the demo share three slots in one JVM. Each admitted operation holds its permit until the downstream confirms a terminal outcome. A caller timeout can end the caller's wait while the operation still occupies its slot.
 - **Recovery.** `OperationId` identifies the firm, engagement, publication and engagement revision. Retries reuse it. After a lost reply, the client looks up authoritative status before deciding whether to submit again. A confirmed applied result completes the job with a single downstream effect.
 
-### Recovering a lost reply
+### Recovering a lost reply in the demo
 
 ```mermaid
 ---
@@ -90,7 +92,19 @@ sequenceDiagram
     W-->>D: Complete the caller future
 ```
 
-[Versioned worker diagrams and component responsibilities](https://github.com/luisfm44/caseware-template-fanout-worker/blob/1865395888d7f92b9f1ce391c01d563b4fd95033/docs/worker-architecture.md) · [Design decisions](https://github.com/luisfm44/caseware-template-fanout-worker/blob/1865395888d7f92b9f1ce391c01d563b4fd95033/docs/worker-design.md) · [Run the demo](https://github.com/luisfm44/caseware-template-fanout-worker/wiki/Getting-Started)
+[Versioned worker diagrams and component responsibilities](https://github.com/luisfm44/caseware-template-fanout-worker/blob/main/docs/worker-architecture.md) · [Design decisions](https://github.com/luisfm44/caseware-template-fanout-worker/blob/main/docs/worker-design.md) · [Run the demo](https://github.com/luisfm44/caseware-template-fanout-worker/wiki/Getting-Started)
+
+### Durable PostgreSQL worker
+
+- **Claim and capacity.** Each `postgres-worker` JVM polls PostgreSQL. The claim transaction reserves shared capacity and leases a pending job. All JVMs in the same PostgreSQL schema share one capacity pool. An attempt with an unresolved outcome continues to occupy a slot.
+- **Scheduling by firm.** The claim transaction rotates among firms with pending jobs. A small firm can receive the next available turn while a larger firm still has work queued.
+- **Recovery.** Another JVM can take over an expired lease and reconcile the original operation ID. The two-JVM integration suite uses a controlled HTTP downstream to check recovery after process loss, one applied effect per operation and the global capacity limit. The same suite checks that a small firm gets a turn under a large firm's backlog.
+
+### Package responsibilities
+
+`planning` handles publication paging and checkpoints. `execution` owns job processing, admission and retry contracts. `adapter.postgres`, `adapter.http` and `adapter.memory` supply implementations at those boundaries. `bootstrap` wires the runtime and `demo` contains the local scenario.
+
+[Durable worker and two-JVM tests](https://github.com/luisfm44/caseware-template-fanout-worker/blob/main/README.md#durable-worker-and-process-recovery) · [Regional integration contracts](https://github.com/luisfm44/caseware-template-fanout-worker/blob/main/docs/regional-verification.md)
 
 ## Proposed regional system
 
@@ -154,6 +168,12 @@ flowchart TB
     class PLANNER,QUEUE,WORKER background
 ```
 
-Background verification uses an exception planner and a regional SQS queue. A worker leases the job and calls the engagement manager using a stable operation ID. The manager controls shared admission and supplies authoritative status. The worker acknowledges the queue item after durable completion. A production rollout requires a durable job consumer, a real downstream adapter and admission coordination across worker processes.
+The proposed deployment sends verification jobs from a regional exception planner to an Amazon SQS Standard queue with a regional dead-letter queue. The regional worker uses a durable ledger and calls the engagement manager with a stable operation ID. The manager owns admission and authoritative operation status. The worker acknowledges the delivery after recording a terminal result. The proposal uses the firm identifier for SQS Fair Queues to reduce dwell time for quieter firms. The local PostgreSQL rotation gives ready firms explicit turns. The SQS consumer, regional deployment and integration with the owning engagement manager still need implementation and acceptance.
 
-[Versioned regional system architecture](https://github.com/luisfm44/caseware-template-fanout-worker/blob/1865395888d7f92b9f1ce391c01d563b4fd95033/docs/system-architecture.md) · [System proposal and implementation appendix](https://github.com/luisfm44/caseware-template-fanout-worker/blob/1865395888d7f92b9f1ce391c01d563b4fd95033/docs/architecture.pdf) · [AWS cost model](https://github.com/luisfm44/caseware-template-fanout-worker/blob/main/docs/aws-cost-model.xlsx)
+### Summary service acceptance
+
+The regional updates API selects the exact version pair. The owning summary service validates the approved artifact hashes and net changes, checks any proposed grouping, renders the summary and preserves the approved version for audit. Owner-side CI evidence is pending. [Summary acceptance fixtures](https://github.com/luisfm44/caseware-template-fanout-worker/blob/main/docs/owner-acceptance.md#summary-service) · [Issue #27](https://github.com/luisfm44/caseware-template-fanout-worker/issues/27)
+
+[Versioned regional system architecture](https://github.com/luisfm44/caseware-template-fanout-worker/blob/main/docs/system-architecture.md) · [System proposal and implementation appendix](https://github.com/luisfm44/caseware-template-fanout-worker/blob/main/docs/architecture.pdf) · [AWS cost model](https://github.com/luisfm44/caseware-template-fanout-worker/blob/main/docs/aws-cost-model.xlsx)
+
+Track the README and architecture documentation refresh in [Issue #30](https://github.com/luisfm44/caseware-template-fanout-worker/issues/30).

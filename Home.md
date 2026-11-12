@@ -1,6 +1,6 @@
 # Caseware Template Publish Fan-out Worker
 
-The Java 25 and Spring Boot 4.1.2 worker plans jobs for a template publication, saves jobs and page progress in PostgreSQL, and limits the number of concurrent downstream operations. Each job uses a stable operation ID to recover after a restart or a lost reply.
+The Java 25 and Spring Boot 4.1.2 worker plans jobs for a template publication using a pinned eligibility snapshot and PostgreSQL checkpoints. The durable worker rotates claims among firms, shares a downstream capacity limit across JVMs and uses stable operation IDs to recover after a restart or a lost reply.
 
 ## Start here
 
@@ -12,6 +12,6 @@ The Java 25 and Spring Boot 4.1.2 worker plans jobs for a template publication, 
 
 ## Keep the documentation current
 
-The [repository README](https://github.com/luisfm44/caseware-template-fanout-worker/blob/1865395888d7f92b9f1ce391c01d563b4fd95033/README.md) and [versioned documentation](https://github.com/luisfm44/caseware-template-fanout-worker/tree/1865395888d7f92b9f1ce391c01d563b4fd95033/docs) are the source of truth. When a pull request changes a contract, command, diagram, coverage rule or workflow, update the repository source in that pull request. Then update the corresponding Wiki page and verify the page, sidebar and source links. Source links for Issue #9 point to the reviewed documentation revision. When updating a page, refresh its links to the corresponding files on `main` or to the revision under review. Wiki edits are recorded separately in the Wiki's Git history.
+The [repository README](https://github.com/luisfm44/caseware-template-fanout-worker/blob/main/README.md) and [versioned documentation](https://github.com/luisfm44/caseware-template-fanout-worker/tree/main/docs) are the source of truth. When a pull request changes a contract, command, diagram, coverage rule or workflow, update the repository source in that pull request. Then update the corresponding Wiki page and verify the page, sidebar and source links. Link to the corresponding files on `main` for current instructions. Link historical evidence to the revision or run that produced it. Wiki edits are recorded separately in the Wiki's Git history.
 
 [Caseware project board](https://github.com/users/luisfm44/projects/2) · [Wiki documentation issue](https://github.com/luisfm44/caseware-template-fanout-worker/issues/9)

@@ -28,6 +28,16 @@ Compose publishes PostgreSQL at `127.0.0.1:55432`. The demo creates and removes 
 
 The expected report has seven submitted and completed jobs, seven dispatch attempts and applied effects, four committed pages, a peak of three in-flight operations against a limit of three, zero duplicate effects, and one reconciliation.
 
+## Verify durable execution across two JVMs
+
+With the same PostgreSQL service running, use this command to isolate the multi-process suite.
+
+```sh
+./mvnw -Ppostgres-integration -Dit.test=DurableWorkerProcessIT verify
+```
+
+The suite launches two `postgres-worker` JVMs and uses a controlled HTTP downstream. It verifies recovery after process loss, a single applied effect per operation, the shared capacity limit and a turn for a small firm while a large firm still has pending jobs.
+
 ## Run the regional version-selection mockup
 
 The [regional version-selection test guide](https://github.com/luisfm44/caseware-template-fanout-worker/wiki/Regional-Version-Selection-Tests) covers the standalone HTTP suite, the local HTML report, and the GitHub Actions artifact.
@@ -38,4 +48,4 @@ The [regional version-selection test guide](https://github.com/luisfm44/caseware
 - If PostgreSQL refuses the connection, check `docker compose ps`, port `55432` and the password associated with the volume.
 - If macOS file metadata interferes with a build on an external drive, pass `-Dfanout.build.directory=/private/tmp/caseware-fanout-target` to Maven and use the same directory in the JAR path.
 
-[Canonical run instructions and report fields](https://github.com/luisfm44/caseware-template-fanout-worker/blob/1865395888d7f92b9f1ce391c01d563b4fd95033/README.md#postgresql-integration-tests-and-executable-demo) · [Compose configuration](https://github.com/luisfm44/caseware-template-fanout-worker/blob/main/compose.yaml) · [Code quality and CI](https://github.com/luisfm44/caseware-template-fanout-worker/wiki/Code-Quality-and-CI)
+[Canonical run instructions and report fields](https://github.com/luisfm44/caseware-template-fanout-worker/blob/main/README.md#postgresql-integration-tests-and-executable-demo) · [Compose configuration](https://github.com/luisfm44/caseware-template-fanout-worker/blob/main/compose.yaml) · [Code quality and CI](https://github.com/luisfm44/caseware-template-fanout-worker/wiki/Code-Quality-and-CI)

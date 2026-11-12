@@ -4,11 +4,9 @@ The [regional mockup for issue #26](https://github.com/luisfm44/caseware-templat
 
 ## Run locally
 
-Install JDK 25. While the change is under review, switch to the [issue branch](https://github.com/luisfm44/caseware-template-fanout-worker/tree/feature/issue-26-regional-version-selection). From the repository root, run the following commands.
+Install JDK 25 and use an up-to-date checkout of `main`, which includes the reference API from [PR #29](https://github.com/luisfm44/caseware-template-fanout-worker/pull/29). Run the following command from the repository root.
 
 ```sh
-git fetch origin
-git switch feature/issue-26-regional-version-selection
 ./mvnw -f examples/regional-version-selection/pom.xml test
 ```
 
@@ -30,6 +28,6 @@ Open `examples/regional-version-selection/target/evidence/index.html` in a brows
 
 Open a completed run of the [Regional version-selection workflow](https://github.com/luisfm44/caseware-template-fanout-worker/actions/workflows/regional-version-selection.yml). Download the `regional-version-selection-e2e` artifact from the run's Artifacts section, extract it, and open `evidence/index.html`. GitHub keeps each report artifact for 30 days.
 
-[Download the verified HTML report](https://github.com/luisfm44/caseware-template-fanout-worker/actions/runs/43130872911/artifacts/13905271607) · [Scenario screenshots](https://github.com/luisfm44/caseware-template-fanout-worker/blob/feature/issue-26-regional-version-selection/docs/evidence/issue-26/README.md) · [Versioned run instructions](https://github.com/luisfm44/caseware-template-fanout-worker/blob/feature/issue-26-regional-version-selection/examples/regional-version-selection/README.md)
+[Download the verified report from `main`](https://github.com/luisfm44/caseware-template-fanout-worker/actions/runs/43131690995/artifacts/13905282564) · [Scenario screenshots](https://github.com/luisfm44/caseware-template-fanout-worker/blob/main/docs/evidence/issue-26/README.md) · [Versioned run instructions](https://github.com/luisfm44/caseware-template-fanout-worker/blob/main/examples/regional-version-selection/README.md)
 
-The report records behavior against the reference API. Closing issue #26 requires a test run against the regional service's implementation and a link to its CI result.
+This report records the reference API results. The owning regional API still needs its own CI run for [service acceptance](https://github.com/luisfm44/caseware-template-fanout-worker/blob/main/docs/owner-acceptance.md#regional-updates-api).
